@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vui Học Học Vui - Bé Học Vần ao, eo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@500;700&display=swap');
+        
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background-color: #f0f9ff;
+            touch-action: manipulation;
+            overflow-x: hidden;
+        }
+
+        .drop-zone {
+            transition: all 0.3s ease;
+            border: 3px dashed #cbd5e1;
+        }
+
+        .drop-zone.drag-over {
+            background-color: #fef08a;
+            border-color: #facc15;
+            transform: scale(1.02);
+        }
+
+        .rhyme-card {
+            cursor: grab;
+            transition: all 0.2s;
+            user-select: none;
+        }
+
+        .rhyme-card:active {
+            cursor: grabbing;
+            transform: scale(0.95);
+        }
+
+        .matched {
+            background-color: #dcfce7 !important;
+            border: 3px solid #22c55e !important;
+            animation: bounce 0.5s ease;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+
+        .sad-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+
+        .floating-emoji {
+            font-size: 8rem;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+
+        /* Tối ưu cuộn cho danh sách dài */
+        #game-container {
+            max-height: 70vh;
+            overflow-y: auto;
+            padding-right: 10px;
+        }
+        
+        #game-container::-webkit-scrollbar {
+            width: 8px;
+        }
+        #game-container::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        #game-container::-webkit-scrollbar-thumb {
+            background: #bfdbfe;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center p-2 md:p-4">
+
+    <!-- Màn hình bắt đầu -->
+    <div id="start-screen" class="fixed inset-0 bg-blue-600 z-[150] flex flex-col items-center justify-center text-white p-6 text-center">
+        <h1 class="text-4xl md:text-6xl font-bold mb-4 shadow-sm">TRÒ CHƠI "VUI HỌC HỌC VUI"</h1>
+        <div class="bg-white/20 p-6 rounded-3xl backdrop-blur-sm mb-8">
+            <p class="text-xl md:text-2xl mb-2 font-semibold">Mục tiêu: Nhận biết vần AO và EO</p>
+            <p class="text-lg">Bé hãy kéo vần từ bên trái thả vào hình ảnh đúng ở bên phải nhé!</p>
+        </div>
+        <button onclick="startGame()" class="bg-yellow-400 hover:bg-yellow-300 text-blue-900 font-bold py-5 px-12 rounded-full text-3xl shadow-[0_10px_0_0_#ca8a04] active:shadow-none active:translate-y-2 transform transition-all">
+            BẮT ĐẦU CHƠI
+        </button>
+    </div>
+
+    <!-- Tiêu đề và Điểm -->
+    <div class="w-full max-w-5xl flex flex-wrap justify-between items-center mb-4 bg-white p-4 rounded-2xl shadow-md gap-4">
+        <div class="flex items-center gap-2">
+            <div class="bg-blue-100 p-2 rounded-full text-blue-600 font-bold px-4">
+                Điểm: <span id="score" class="text-2xl text-red-500">0</span>
+            </div>
+            <div class="bg-orange-100 p-2 rounded-full text-orange-600 font-bold px-4">
+                Lượt: <span id="turn-count" class="text-2xl">0</span>/10
+            </div>
+        </div>
+        <h2 class="text-2xl md:text-3xl font-bold text-blue-800 text-center flex-1">Bé Học Vần: AO - EO</h2>
+        <button onclick="resetGame()" class="bg-gray-200 px-4 py-2 rounded-xl font-bold hover:bg-gray-300 transition-colors">Chơi lại</button>
+    </div>
+
+    <!-- Khu vực chơi chính -->
+    <div class="w-full max-w-6xl grid grid-cols-1 md:grid-cols-12 gap-6">
+        
+        <!-- Cột A: Vần (Cố định một chỗ để dễ kéo) -->
+        <div class="md:col-span-3 flex flex-col gap-4 items-center bg-blue-50 p-6 rounded-3xl border-2 border-blue-200 h-fit sticky top-4">
+            <h3 class="text-2xl font-bold text-blue-700 mb-2">Cột A: Kéo vần</h3>
+            <div id="rhyme-ao" draggable="true" ondragstart="drag(event)" data-rhyme="ao" class="rhyme-card w-full h-24 bg-white shadow-xl rounded-2xl flex items-center justify-center text-6xl font-bold text-blue-600 border-b-8 border-blue-300 hover:border-b-4 hover:translate-y-1">
+                ao
+            </div>
+            <div id="rhyme-eo" draggable="true" ondragstart="drag(event)" data-rhyme="eo" class="rhyme-card w-full h-24 bg-white shadow-xl rounded-2xl flex items-center justify-center text-6xl font-bold text-pink-600 border-b-8 border-pink-300 hover:border-b-4 hover:translate-y-1">
+                eo
+            </div>
+            <div class="mt-4 p-3 bg-blue-100 rounded-xl text-blue-800 text-center text-sm font-medium">
+                Nhấn giữ vần rồi kéo vào ô "Thả vào" tương ứng nhé!
+            </div>
+        </div>
+
+        <!-- Cột B: Hình ảnh & Gợi ý -->
+        <div class="md:col-span-9 flex flex-col bg-yellow-50 p-4 md:p-6 rounded-3xl border-2 border-yellow-200">
+            <h3 class="text-2xl font-bold text-yellow-700 mb-4 text-center">Cột B: Thả vào đây</h3>
+            <div id="game-container" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <!-- Nội dung được tạo bởi JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Hiệu ứng mặt buồn khi sai -->
+    <div id="sad-overlay" class="sad-overlay">
+        <div class="floating-emoji">😢</div>
+        <h2 class="text-white text-5xl font-bold mt-6 text-center">TIẾC QUÁ!<br><span class="text-3xl font-normal">Sai rồi, bé thử lại nhé!</span></h2>
+    </div>
+
+    <!-- Thông báo hoàn thành -->
+    <div id="success-modal" class="hidden fixed inset-0 bg-green-500/95 z-[200] flex flex-col items-center justify-center text-white p-6 text-center">
+        <div class="bg-white p-8 rounded-full mb-6">
+            <span class="text-8xl">🏆</span>
+        </div>
+        <h2 class="text-6xl font-bold mb-4">XUẤT SẮC!</h2>
+        <p class="text-3xl mb-8">Bé đã hoàn thành cả 10 thử thách rồi!</p>
+        <button onclick="resetGame()" class="bg-white text-green-600 font-bold py-5 px-15 rounded-full text-3xl shadow-xl hover:scale-110 transition-transform">CHƠI LẠI</button>
+    </div>
+
+    <script>
+        const gameData = [
+            { id: 1, rhyme: 'ao', hint: 'ngôi s', fullWord: 'ngôi sao', icon: '⭐', audio: 'ngôi sao' },
+            { id: 2, rhyme: 'ao', hint: 'quả t', fullWord: 'quả táo', icon: '🍎', audio: 'quả táo' },
+            { id: 3, rhyme: 'eo', hint: 'cái k', fullWord: 'cái kẹo', icon: '🍬', audio: 'cái kẹo' },
+            { id: 4, rhyme: 'ao', hint: 'ca d', fullWord: 'ca dao', icon: '📖', audio: 'ca dao' },
+            { id: 5, rhyme: 'eo', hint: 'cây k', fullWord: 'cây kéo', icon: '✂️', audio: 'cây kéo' },
+            { id: 6, rhyme: 'ao', hint: 'chiều c', fullWord: 'chiều cao', icon: '📏', audio: 'chiều cao' },
+            { id: 7, rhyme: 'eo', hint: 'ch thuyền', fullWord: 'chèo thuyền', icon: '🚣', audio: 'chèo thuyền' },
+            { id: 8, rhyme: 'eo', hint: 'mỏ n', fullWord: 'mỏ neo', icon: '⚓', audio: 'mỏ neo' },
+            { id: 9, rhyme: 'ao', hint: 'bánh b', fullWord: 'bánh bao', icon: '🥟', audio: 'bánh bao' },
+            { id: 10, rhyme: 'eo', hint: 'con m', fullWord: 'con mèo', icon: '🐱', audio: 'con mèo' }
+        ];
+
+        let score = 0;
+        let matchedCount = 0;
+
+        function startGame() {
+            document.getElementById('start-screen').style.display = 'none';
+            speak("Chào mừng bé đến với trò chơi vui học học vui. Bé hãy kéo vần đúng vào hình ảnh nhé!");
+            initGame();
+        }
+
+        function initGame() {
+            const container = document.getElementById('game-container');
+            container.innerHTML = '';
+            
+            // Trộn ngẫu nhiên vị trí các câu hỏi
+            const shuffledData = [...gameData].sort(() => Math.random() - 0.5);
+
+            shuffledData.forEach(item => {
+                const div = document.createElement('div');
+                div.className = drop-zone flex items-center justify-between p-4 bg-white rounded-2xl shadow-sm border-2;
+                div.id = target-${item.id};
+                div.setAttribute('data-rhyme', item.rhyme);
+                div.setAttribute('data-id', item.id);
+                div.setAttribute('data-audio', item.audio);
+                div.setAttribute('data-full', item.fullWord);
+                
+                div.ondragover = allowDrop;
+                div.ondragleave = dragLeave;
+                div.ondrop = drop;
+
+                div.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="w-14 h-14 bg-gray-50 rounded-full flex items-center justify-center text-3xl shadow-inner">
+                            ${item.icon}
+                        </div>
+                        <div class="flex flex-col">
+                            <span class="text-xl font-bold text-gray-700 leading-tight" id="text-${item.id}">${item.hint}...</span>
+                            <span class="text-xs text-gray-400 uppercase tracking-widest font-bold">Vần ?</span>
+                        </div>
+                    </div>
+                    <div class="px-3 py-2 bg-blue-50 border border-blue-100 rounded-lg text-[10px] text-blue-400 font-bold text-center uppercase">
+                        Thả vần<br>vào đây
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function allowDrop(ev) {
+            ev.preventDefault();
+            ev.currentTarget.classList.add('drag-over');
+        }
+
+        function dragLeave(ev) {
+            ev.currentTarget.classList.remove('drag-over');
+        }
+
+        function drag(ev) {
+            ev.dataTransfer.setData("rhyme", ev.target.getAttribute('data-rhyme'));
+        }
+
+        function drop(ev) {
+            ev.preventDefault();
+            const zone = ev.currentTarget;
+            zone.classList.remove('drag-over');
+            
+            const draggedRhyme = ev.dataTransfer.getData("rhyme");
+            const targetRhyme = zone.getAttribute('data-rhyme');
+            const audioText = zone.getAttribute('data-audio');
+            const fullWord = zone.getAttribute('data-full');
+            const id = zone.getAttribute('data-id');
+
+            if (draggedRhyme === targetRhyme) {
+                handleCorrect(zone, id, fullWord, audioText);
+            } else {
+                handleWrong();
+            }
+        }
+
+        function handleCorrect(zone, id, fullWord, audioText) {
+            if (zone.classList.contains('matched')) return;
+
+            zone.classList.add('matched');
+            const textElement = document.getElementById(text-${id});
+            textElement.innerText = fullWord;
+            textElement.classList.replace('text-gray-700', 'text-green-600');
+            
+            score += 10;
+            matchedCount++;
+            document.getElementById('score').innerText = score;
+            document.getElementById('turn-count').innerText = matchedCount;
+
+            speak(audioText);
+
+            if (matchedCount === gameData.length) {
+                setTimeout(() => {
+                    document.getElementById('success-modal').classList.remove('hidden');
+                    speak("Tuyệt vời quá! Bé đã thắng cuộc rồi!");
+                }, 1200);
+            }
+        }
+
+        function handleWrong() {
+            const overlay = document.getElementById('sad-overlay');
+            overlay.style.display = 'flex';
+            speak("Sai rồi!");
+            
+            setTimeout(() => {
+                overlay.style.display = 'none';
+            }, 1200);
+        }
+
+        function speak(text) {
+            window.speechSynthesis.cancel();
+            const msg = new SpeechSynthesisUtterance();
+            msg.text = text;
+            msg.lang = 'vi-VN';
+            msg.rate = 0.85;
+            msg.pitch = 1.1; // Chỉnh giọng cao hơn một chút cho vui nhộn
+            window.speechSynthesis.speak(msg);
+        }
+
+        function resetGame() {
+            score = 0;
+            matchedCount = 0;
+            document.getElementById('score').innerText = score;
+            document.getElementById('turn-count').innerText = matchedCount;
+            document.getElementById('success-modal').classList.add('hidden');
+            initGame();
+            speak("Chúng mình cùng chơi lại nhé!");
+        }
+    </script>
+</body>
+</html>
